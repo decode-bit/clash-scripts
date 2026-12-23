@@ -1,0 +1,140 @@
+# Profile Enhancement Merge Template for Clash Verge
+
+profile:
+  store-selected: true
+dns:
+  default-nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
+  nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
+sniffer:
+  enable: true
+  force-dns-mapping: true
+  parse-pure-ip: true
+  override-destination: true
+  sniff:
+    HTTP:
+      ports: [80, 8080-8880]
+      override-destination: true
+    TLS:
+      ports: [443, 8443]
+    QUIC:
+      ports: [443, 8443]
+  skip-domain:
+    - "Mijia Cloud"
+    - "+.push.apple.com"
+  skip-dst-address:
+    - 127.0.0.0/8
+# hosts:
+  # api.greasyfork.org: 127.0.0.1
+  # api.steampowered.com: 127.0.0.1
+  # apps.discordapp.com: 127.0.0.1
+  # avatars.akamai.steamstatic.com: 127.0.0.1
+  # avatars.cloudflare.steamstatic.com: 127.0.0.1
+  # avatars.fastly.steamstatic.com: 127.0.0.1
+  # avatars.steamstatic.com: 127.0.0.1
+  # blog.discord.com: 127.0.0.1
+  # bugs.discord.com: 127.0.0.1
+  # canary-api.discordapp.com: 127.0.0.1
+  # canary.discord.com: 127.0.0.1
+  # canary.discordapp.com: 127.0.0.1
+  # cdn-canary.discordapp.com: 127.0.0.1
+  # cdn-ptb.discordapp.com: 127.0.0.1
+  # cdn.akamai.steamstatic.com: 127.0.0.1
+  # cdn.akamai.steamusercontent.com: 127.0.0.1
+  # cdn.cloudflare.steamstatic.com: 127.0.0.1
+  # cdn.discordapp.com: 127.0.0.1
+  # cdn.fastly.steamstatic.com: 127.0.0.1
+  # cdn.steamstatic.com: 127.0.0.1
+  # checkout.steampowered.com: 127.0.0.1
+  # clan.akamai.steamstatic.com: 127.0.0.1
+  # clan.cloudflare.steamstatic.com: 127.0.0.1
+  # clan.fastly.steamstatic.com: 127.0.0.1
+  # clan.steamstatic.com: 127.0.0.1
+  # click.discord.com: 127.0.0.1
+  # client-update.akamai.steamstatic.com: 127.0.0.1
+  # client-update.fastly.steamstatic.com: 127.0.0.1
+  # client-update.steamstatic.com: 127.0.0.1
+  # clientconfig.akamai.steamstatic.com: 127.0.0.1
+  # community.akamai.steamstatic.com: 127.0.0.1
+  # community.cloudflare.steamstatic.com: 127.0.0.1
+  # community.fastly.steamstatic.com: 127.0.0.1
+  # community.steamstatic.com: 127.0.0.1
+  # discord-attachments-uploads-prd.storage.googleapis.com: 127.0.0.1
+  # discord.com: 127.0.0.1
+  # discord.gg: 127.0.0.1
+  # discordapp.com: 127.0.0.1
+  # dl.discordapp.net: 127.0.0.1
+  # dl2.discordapp.net: 127.0.0.1
+  # docs.discord.com: 127.0.0.1
+  # extension.steamdb.info: 127.0.0.1
+  # feedback.discord.com: 127.0.0.1
+  # gateway-cf.discord.gg: 127.0.0.1
+  # gateway-us-east1-b.discord.gg: 127.0.0.1
+  # gateway-us-east1-c.discord.gg: 127.0.0.1
+  # gateway-us-east1-d.discord.gg: 127.0.0.1
+  # gateway.discord.gg: 127.0.0.1
+  # greasyfork.org: 127.0.0.1
+  # help.steampowered.com: 127.0.0.1
+  # i18n.discord.com: 127.0.0.1
+  # i18n.discordapp.com: 127.0.0.1
+  # images-ext-1.discordapp.net: 127.0.0.1
+  # images-ext-2.discordapp.net: 127.0.0.1
+  # images.akamai.steamusercontent.com: 127.0.0.1
+  # images.steamusercontent.com: 127.0.0.1
+  # login.steampowered.com: 127.0.0.1
+  # media.discordapp.net: 127.0.0.1
+  # merch.discordapp.com: 127.0.0.1
+  # pax.discord.com: 127.0.0.1
+  # pax.discordapp.com: 127.0.0.1
+  # printer.discord.com: 127.0.0.1
+  # printer.discordapp.com: 127.0.0.1
+  # ptb.discord.com: 127.0.0.1
+  # ptb.discordapp.com: 127.0.0.1
+  # ptb.dl2.discordapp.net: 127.0.0.1
+  # remote-auth-gateway.discord.gg: 127.0.0.1
+  # safety.discord.com: 127.0.0.1
+  # shared.akamai.steamstatic.com: 127.0.0.1
+  # shared.cloudflare.steamstatic.com: 127.0.0.1
+  # shared.fastly.steamstatic.com: 127.0.0.1
+  # shared.steamstatic.com: 127.0.0.1
+  # stable.dl2.discordapp.net: 127.0.0.1
+  # status.discord.com: 127.0.0.1
+  # status.discordapp.com: 127.0.0.1
+  # steam-chat.com: 127.0.0.1
+  # steambroadcast.akamaized.net: 127.0.0.1
+  # steambroadcastchat.akamaized.net: 127.0.0.1
+  # steamcdn-a.akamaihd.net: 127.0.0.1
+  # steamcloud-ugc.storage.googleapis.com: 127.0.0.1
+  # steamcommunity-a.akamaihd.net: 127.0.0.1
+  # steamcommunity.com: 127.0.0.1
+  # steamdb.info: 127.0.0.1
+  # steamstore-a.akamaihd.net: 127.0.0.1
+  # steamusercontent-a.akamaihd.net: 127.0.0.1
+  # steamuserimages-a.akamaihd.net: 127.0.0.1
+  # steamvideo-a.akamaihd.net: 127.0.0.1
+  # store.akamai.steamstatic.com: 127.0.0.1
+  # store.cloudflare.steamstatic.com: 127.0.0.1
+  # store.fastly.steamstatic.com: 127.0.0.1
+  # store.steampowered.com: 127.0.0.1
+  # streamkit.discord.com: 127.0.0.1
+  # streamkit.discordapp.com: 127.0.0.1
+  # support-dev.discord.com: 127.0.0.1
+  # support.discord.com: 127.0.0.1
+  # tokendumper-asf.steamdb.info: 127.0.0.1
+  # tokendumper.steamdb.info: 127.0.0.1
+  # update.greasyfork.org: 127.0.0.1
+  # updates.discord.com: 127.0.0.1
+  # url7195.discordapp.com: 127.0.0.1
+  # url9177.discordapp.com: 127.0.0.1
+  # url9624.discordapp.com: 127.0.0.1
+  # video.akamai.steamstatic.com: 127.0.0.1
+  # video.cloudflare.steamstatic.com: 127.0.0.1
+  # video.fastly.steamstatic.com: 127.0.0.1
+  # video.steamstatic.com: 127.0.0.1
+  # www.greasyfork.org: 127.0.0.1
+  # www.steamcommunity.com: 127.0.0.1
+  # www.steamdb.info: 127.0.0.1
+  
