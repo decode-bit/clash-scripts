@@ -1,5 +1,6 @@
 # Profile Enhancement Merge Template for Clash Verge
 
+find-process-mode: always
 profile:
   store-selected: true
 dns:
