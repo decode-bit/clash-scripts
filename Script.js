@@ -182,11 +182,6 @@ function main(config, profileName) {
     delete config.dns["direct-nameserver"];
   }
 
-  // 防止订阅（如花海云、netflow）关闭进程匹配导致 PROCESS-* 直连规则失效
-  if (String(config["find-process-mode"] || "").trim().toLowerCase() === "off") {
-    delete config["find-process-mode"];
-  }
-
   // 0.1 剔除所有动态信息/公告/到期/官网占位节点（布丁猫订阅额外应用节点黑名单）
   const removedNodes = new Set();
   if (Array.isArray(config.proxies)) {
