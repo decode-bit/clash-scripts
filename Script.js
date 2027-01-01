@@ -11,6 +11,7 @@ const prependRules = [
   //其他
   "DOMAIN-SUFFIX,hcfy.ai,DIRECT",
   "DOMAIN-SUFFIX,immersivetranslate.com,DIRECT",
+  "DOMAIN-SUFFIX,hhy666.cc,DIRECT",
 
   //进程直连
   "PROCESS-PATH-REGEX,(?i)^C:\\\\Program Files \\(x86\\)\\\\Ubisoft\\\\.*,DIRECT",
