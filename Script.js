@@ -13,6 +13,7 @@ const prependRules = [
   "DOMAIN-SUFFIX,hcfy.ai,DIRECT",
   "DOMAIN-SUFFIX,immersivetranslate.com,DIRECT",
   "DOMAIN-SUFFIX,hhy666.cc,DIRECT",
+  "DOMAIN-SUFFIX,iqiyi.com,DIRECT",
 
   //进程直连
   "PROCESS-PATH-REGEX,(?i)^C:\\\\Program Files \\(x86\\)\\\\Ubisoft\\\\.*,DIRECT",
@@ -402,17 +403,7 @@ function main(config, profileName) {
     const parts = splitTopLevelCommas(trimmed);
     const head = parts[0].trim().toUpperCase();
 
-    // 2.1 移除被误指向代理组的国内域名 iqiyi.com（交由底部 GEOSITE,cn,DIRECT 直连）
-    if (
-      head === "DOMAIN-SUFFIX" &&
-      parts.length >= 3 &&
-      parts[1].trim().toLowerCase() === "iqiyi.com" &&
-      !/^(?:DIRECT|REJECT)$|直连/i.test(parts[2].trim())
-    ) {
-      continue;
-    }
-
-    // 2.2 跳过旧的 GEOSITE,openai 规则（统一由顶部 chatGptProxyRules 处理，确保幂等）
+    // 2.1 跳过旧的 GEOSITE,openai 规则（统一由顶部 chatGptProxyRules 处理，确保幂等）
     if (head === "GEOSITE" && parts.length >= 3 && parts[1].trim().toLowerCase() === "openai") {
       continue;
     }
