@@ -38,7 +38,6 @@ const prependRules = [
 ];
 
 const BUDINGCAT_FINGERPRINT_REGEX = /mydreamparadise\.com|budingcat/i;
-const BUDINGCAT_TARGET_GROUP = "🤖 AIGC服务";
 const BUDINGCAT_BLOCK_NODES = new Set([
   "🇰🇷 韩国0.5倍率",
   "🇭🇰 香港-优选-01",
@@ -64,8 +63,37 @@ const BUDINGCAT_BLOCK_NODES = new Set([
 const CHATGPT_GROUP_NAME = "🤖 ChatGPT";
 const CHATGPT_AUTO_GROUP_NAME = "⚡ GPT自动";
 const CHATGPT_MAX_AUTO_MULTIPLIER = 8;
-const CHATGPT_UNSUPPORTED_REGEX =
-  /香港|澳门|🇭🇰|🇲🇴|(?:^|[^a-z])(?:hk|hkg|mo)(?:[^a-z]|$)|hong\s*kong|macao|macau|俄罗斯|🇷🇺|伊朗|朝鲜/i;
+const CHATGPT_HARD_BLOCK_REGEX =
+  /香港|澳门|🇭🇰|🇲🇴|hong\s*kong|macao|macau|俄罗斯|🇷🇺|伊朗|朝鲜/i;
+const CHATGPT_SUPPORTED_OVERRIDE_REGEX =
+  /台湾|台北|新北|彰化|🇹🇼|hinet|taiwan|(?:^|[^a-z])(?:tw|twn)(?:[^a-z]|$)/i;
+const CHATGPT_UNSUPPORTED_CODE_REGEX = /(?:^|[^a-z])(?:hk|hkg|mo)(?:[^a-z]|$)/i;
+
+// 通用剔除的冗余分流子组（AI/流媒体/TikTok/常用外网/家宽分类），统一收口到主代理组（ChatGPT 仍由脚本独立分流）
+const REDUNDANT_SUBGROUP_REGEX =
+  /^(?:AI(?:GC)?(?:服务|专用|优选)?|OpenAI|ChatGPT|Claude|Gemini|Copilot|流媒体(?:优选)?|国外媒体|海外媒体|国际媒体|TikTok(?:优选)?|常用外网|家宽\s*\/\s*原生节点)$/i;
+// 仅在不是主代理组时才剔除的重复手动组（如花海云里嵌套在主组下面的「节点选择」）
+const DUPLICATE_MANUAL_GROUP_REGEX = /^(?:节点选择|手动选择)$/;
+
+function stripGroupPrefix(name) {
+  return String(name || "")
+    .replace(/^[^a-zA-Z0-9\u4e00-\u9fa5]+/, "")
+    .trim();
+}
+
+function isRedundantSubgroup(name) {
+  return REDUNDANT_SUBGROUP_REGEX.test(stripGroupPrefix(name));
+}
+
+function isDuplicateManualGroup(name) {
+  return DUPLICATE_MANUAL_GROUP_REGEX.test(stripGroupPrefix(name));
+}
+
+function isChatGptUnsupportedNode(name) {
+  if (CHATGPT_HARD_BLOCK_REGEX.test(name)) return true;
+  if (CHATGPT_SUPPORTED_OVERRIDE_REGEX.test(name)) return false;
+  return CHATGPT_UNSUPPORTED_CODE_REGEX.test(name);
+}
 
 function isBudingCatConfig(config, profileName) {
   if (typeof profileName === "string" && /布丁猫|budingcat/i.test(profileName)) {
@@ -200,17 +228,57 @@ function main(config, profileName) {
     ? config.proxies.map(p => p.name).filter(Boolean)
     : [];
 
-  // 0.2 剔除自动选择 (url-test)、故障转移 (fallback) 及布丁猫 🤖 AIGC服务 代理组，并清理所有引用
+  // 0.2 确定主选择组，通杀剔除 url-test/fallback 与冗余分流/重复手动组（AI/流媒体/TikTok/常用外网等）
+  const matchTargetGroup = Array.isArray(config.rules)
+    ? (() => {
+        const mr = config.rules.find(
+          r => typeof r === "string" && r.trim().toUpperCase().startsWith("MATCH,")
+        );
+        return mr ? mr.split(",")[1].trim() : "";
+      })()
+    : "";
+
+  const isBuiltinTarget = p => p === "DIRECT" || p === "REJECT" || p === "PASS";
+  const isUtilityGroupName = name => /直连|拦截|广告|direct|reject|adblock/i.test(String(name || ""));
+
+  const primarySelectGroup =
+    (Array.isArray(config["proxy-groups"]) &&
+      (config["proxy-groups"].find(
+        g =>
+          g &&
+          g.type === "select" &&
+          !isAutoOrFallbackGroup(g) &&
+          g.name !== "GLOBAL" &&
+          g.name !== CHATGPT_GROUP_NAME &&
+          g.name !== CHATGPT_AUTO_GROUP_NAME &&
+          !isRedundantSubgroup(g.name) &&
+          !isUtilityGroupName(g.name) &&
+          !/漏网/i.test(String(g.name || ""))
+      ) ||
+        config["proxy-groups"].find(
+          g => g && g.type === "select" && !isAutoOrFallbackGroup(g) && g.name === matchTargetGroup
+        ) ||
+        config["proxy-groups"].find(
+          g => g && g.type === "select" && !isAutoOrFallbackGroup(g) && g.name !== "GLOBAL"
+        ))) ||
+    null;
+
   const removedGroups = new Set();
   if (Array.isArray(config["proxy-groups"])) {
     const survivingGroups = [];
     for (const group of config["proxy-groups"]) {
       if (!group) continue;
+      const isProtected =
+        group === primarySelectGroup ||
+        group.name === "GLOBAL" ||
+        (matchTargetGroup && group.name === matchTargetGroup);
       if (
-        isAutoOrFallbackGroup(group) ||
-        (isBudingCat && group.name === BUDINGCAT_TARGET_GROUP) ||
         group.name === CHATGPT_GROUP_NAME ||
-        group.name === CHATGPT_AUTO_GROUP_NAME
+        group.name === CHATGPT_AUTO_GROUP_NAME ||
+        (!isProtected &&
+          (isAutoOrFallbackGroup(group) ||
+            isRedundantSubgroup(group.name) ||
+            isDuplicateManualGroup(group.name)))
       ) {
         if (group.name) removedGroups.add(group.name);
       } else {
@@ -218,41 +286,32 @@ function main(config, profileName) {
       }
     }
 
-    const builtinTargets = new Set(["DIRECT", "REJECT", "PASS"]);
-    config["proxy-groups"] = survivingGroups.map(group => {
+    // 第一遍：清理各组中被移除的节点/子组引用，并避免把节点回填进 REJECT/DIRECT 主导的拦截/直连组
+    const groupMeta = survivingGroups.map(group => {
       if (survivingProxyNames.length === 0) {
         delete group["include-all"];
         delete group["include-all-proxies"];
       }
 
+      const originalFirst = Array.isArray(group.proxies) ? group.proxies[0] : undefined;
       if (Array.isArray(group.proxies)) {
-        const originalFirst = group.proxies[0];
         const hadRemovedGroup = group.proxies.some(p => removedGroups.has(p));
 
         group.proxies = group.proxies.filter(
           p => !removedNodes.has(p) && !removedGroups.has(p)
         );
 
-        const hasRealEntry = group.proxies.some(p => !builtinTargets.has(p));
+        const hasRealEntry = group.proxies.some(p => !isBuiltinTarget(p));
         if (
           hadRemovedGroup &&
           !hasRealEntry &&
+          !isBuiltinTarget(originalFirst) &&
           !group.use &&
           !group["include-all"] &&
           !group["include-all-proxies"] &&
           survivingProxyNames.length > 0
         ) {
           group.proxies.push(...survivingProxyNames);
-        }
-
-        // 若因剔除自动选择/故障转移导致 DIRECT 顶到首位，将其移至末尾，避免默认直接直连
-        if (
-          originalFirst !== "DIRECT" &&
-          originalFirst !== "REJECT" &&
-          group.proxies.length > 1 &&
-          group.proxies[0] === "DIRECT"
-        ) {
-          group.proxies = group.proxies.slice(1).concat("DIRECT");
         }
       }
 
@@ -266,26 +325,44 @@ function main(config, profileName) {
           survivingProxyNames.length > 0 ? [...survivingProxyNames] : ["DIRECT"];
       }
 
-      return group;
+      return { group, originalFirst };
     });
+
+    // 识别直连/拦截工具组（首项为 DIRECT/REJECT/PASS），避免它们在主代理组里顶到第 0 位
+    const utilityGroups = new Set(
+      survivingGroups
+        .filter(g => Array.isArray(g.proxies) && g.proxies.length > 0 && isBuiltinTarget(g.proxies[0]))
+        .map(g => g.name)
+    );
+    const isNonProxyEntry = p => isBuiltinTarget(p) || utilityGroups.has(p);
+
+    // 第二遍：若因剔除子组导致 DIRECT/REJECT/拦截组顶到首位，则把前导工具项后移至末尾
+    for (const { group, originalFirst } of groupMeta) {
+      if (
+        Array.isArray(group.proxies) &&
+        group.proxies.length > 1 &&
+        !isBuiltinTarget(originalFirst) &&
+        !utilityGroups.has(group.name) &&
+        isNonProxyEntry(group.proxies[0]) &&
+        group.proxies.some(p => !isNonProxyEntry(p))
+      ) {
+        let lead = 0;
+        while (lead < group.proxies.length && isNonProxyEntry(group.proxies[lead])) {
+          lead++;
+        }
+        group.proxies = group.proxies.slice(lead).concat(group.proxies.slice(0, lead));
+      }
+    }
+
+    config["proxy-groups"] = survivingGroups;
   }
 
-  const primarySelectGroup =
-    (Array.isArray(config["proxy-groups"]) &&
-      (config["proxy-groups"].find(
-        g =>
-          g &&
-          g.type === "select" &&
-          !/直连|拦截|广告|direct|reject|adblock/i.test(String(g.name || ""))
-      ) ||
-        config["proxy-groups"][0])) ||
-    null;
   const fallbackGroupTarget = (primarySelectGroup && primarySelectGroup.name) || "DIRECT";
 
   // 0.3 构建「手动 + 自动隐藏子组」双层混合 🤖 ChatGPT 专属策略组（仅保留非港澳节点）
   const sortedNonHkNodes = survivingProxyNames
     .map((name, index) => ({ name, score: scoreChatGptNode(name, index) }))
-    .filter(item => !CHATGPT_UNSUPPORTED_REGEX.test(item.name))
+    .filter(item => !isChatGptUnsupportedNode(item.name))
     .sort((a, b) => a.score - b.score)
     .map(item => item.name);
 
@@ -345,7 +422,22 @@ function main(config, profileName) {
     return config;
   }
 
+  const proxyGroup = matchTargetGroup || fallbackGroupTarget;
+
+  const googlePlayProxyRules = [
+    `DOMAIN-SUFFIX,googleapis.cn,${proxyGroup}`,
+    `DOMAIN-SUFFIX,xn--ngstr-lra8j.com,${proxyGroup}`,
+    `DOMAIN-SUFFIX,xn--ngstr-cn-8za9o.com,${proxyGroup}`,
+    `DOMAIN-SUFFIX,gvt1.com,${proxyGroup}`,
+    `DOMAIN-SUFFIX,gvt2.com,${proxyGroup}`,
+    `DOMAIN-SUFFIX,gvt3.com,${proxyGroup}`,
+
+    // 自定义强制走代理的域名
+    `DOMAIN,www.topcpu.net,${proxyGroup}`,
+  ];
+
   const otherRules = [];
+  const seenRules = new Set([...prependRules, ...chatGptProxyRules, ...googlePlayProxyRules]);
 
   for (const rule of config.rules) {
     if (typeof rule !== "string") {
@@ -366,12 +458,28 @@ function main(config, profileName) {
       continue;
     }
 
+    const parts = splitTopLevelCommas(trimmed);
+    const head = parts[0].trim().toUpperCase();
+
+    // 2.1 移除被误指向代理组的国内域名 iqiyi.com（交由底部 GEOSITE,cn,DIRECT 直连）
+    if (
+      head === "DOMAIN-SUFFIX" &&
+      parts.length >= 3 &&
+      parts[1].trim().toLowerCase() === "iqiyi.com" &&
+      !/^(?:DIRECT|REJECT)$|直连/i.test(parts[2].trim())
+    ) {
+      continue;
+    }
+
+    // 2.2 跳过旧的 GEOSITE,openai 规则（统一由顶部 chatGptProxyRules 处理，确保幂等）
+    if (head === "GEOSITE" && parts.length >= 3 && parts[1].trim().toLowerCase() === "openai") {
+      continue;
+    }
+
     let processedRule = rule;
 
     // 2.5 将原本直接指向已剔除代理组的规则改写为指向主选择组
     if (removedGroups.size > 0) {
-      const parts = splitTopLevelCommas(trimmed);
-      const head = parts[0].trim().toUpperCase();
       if (head === "MATCH" && parts.length >= 2 && removedGroups.has(parts[1].trim())) {
         parts[1] = fallbackGroupTarget;
         processedRule = parts.join(",");
@@ -382,42 +490,28 @@ function main(config, profileName) {
     }
 
     // 3. 为缺少 no-resolve 的 IP / 规则集类规则自动补全 no-resolve（防止 classical 规则集内含 IP-CIDR 触发本地 DNS 泄露）
+    let finalRule = processedRule;
     const processedTrimmed =
       typeof processedRule === "string" ? processedRule.trim() : trimmed;
     if (/^(?:IP-CIDR6?|GEOIP|IP-ASN|RULE-SET),/i.test(processedTrimmed)) {
       const hasNoResolve = splitTopLevelCommas(processedTrimmed)
         .slice(3)
         .some(part => part.trim().toLowerCase() === "no-resolve");
-      otherRules.push(hasNoResolve ? processedTrimmed : `${processedTrimmed},no-resolve`);
-      continue;
+      finalRule = hasNoResolve ? processedTrimmed : `${processedTrimmed},no-resolve`;
     }
 
-    otherRules.push(processedRule);
+    const dedupeKey = typeof finalRule === "string" ? finalRule.trim() : finalRule;
+    if (seenRules.has(dedupeKey)) {
+      continue;
+    }
+    seenRules.add(dedupeKey);
+    otherRules.push(finalRule);
   }
 
-  // 4. 自动提取当前订阅的默认代理组，强制 Google Play 调度与下载 CDN 同出口走代理
-  // （防止被订阅的 DOMAIN-SUFFIX,cn,DIRECT 截胡，与底部 no-resolve 冲突导致出口撕裂）
+  // 4. 在 MATCH 规则前统一注入 GEOSITE,cn,DIRECT 与 GEOIP,CN,DIRECT,no-resolve
   const matchIndex = otherRules.findIndex(
     rule => typeof rule === "string" && rule.trim().toUpperCase().startsWith("MATCH,")
   );
-  const proxyGroup =
-    matchIndex !== -1
-      ? otherRules[matchIndex].split(",")[1].trim()
-      : fallbackGroupTarget;
-
-  const googlePlayProxyRules = [
-    `DOMAIN-SUFFIX,googleapis.cn,${proxyGroup}`,
-    `DOMAIN-SUFFIX,xn--ngstr-lra8j.com,${proxyGroup}`,
-    `DOMAIN-SUFFIX,xn--ngstr-cn-8za9o.com,${proxyGroup}`,
-    `DOMAIN-SUFFIX,gvt1.com,${proxyGroup}`,
-    `DOMAIN-SUFFIX,gvt2.com,${proxyGroup}`,
-    `DOMAIN-SUFFIX,gvt3.com,${proxyGroup}`,
-
-    // 自定义强制走代理的域名
-    `DOMAIN,www.topcpu.net,${proxyGroup}`,
-  ];
-
-  // 5. 在 MATCH 规则前统一注入 GEOSITE,cn,DIRECT 与 GEOIP,CN,DIRECT,no-resolve
   if (matchIndex !== -1) {
     otherRules.splice(matchIndex, 0, ...fallbackDirectRules);
   } else {
